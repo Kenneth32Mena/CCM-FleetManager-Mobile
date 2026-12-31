@@ -30,7 +30,24 @@ function normalizeVehicle(vehicle) {
     currentMileage: Number(vehicle.currentMileage),
     active: vehicle.active !== false,
     driver: vehicle.driverId ? `Conductor #${vehicle.driverId}` : 'Pendiente de asignar',
+    healthScore: vehicle.healthScore !== undefined ? Number(vehicle.healthScore) : 100,
+    healthStatus: vehicle.healthStatus || 'excelente',
+    healthLabel: vehicle.healthLabel || 'Excelente',
+    alertCounts: vehicle.alertCounts || null,
   };
+}
+
+function buildReportQuery(params = {}) {
+  const parts = [];
+  if (params.from) parts.push(`from=${encodeURIComponent(params.from)}`);
+  if (params.to) parts.push(`to=${encodeURIComponent(params.to)}`);
+  if (params.vehicleId && params.vehicleId !== 'all') {
+    parts.push(`vehicleId=${encodeURIComponent(params.vehicleId)}`);
+  }
+  if (params.routeId && params.routeId !== 'all') {
+    parts.push(`routeId=${encodeURIComponent(params.routeId)}`);
+  }
+  return parts.length > 0 ? `?${parts.join('&')}` : '';
 }
 
 export const api = {
@@ -96,4 +113,45 @@ export const api = {
     body: JSON.stringify(payload),
   }),
   deleteFuelRecord: (id) => request(`/api/combustible/${id}`, { method: 'DELETE' }),
+  getMaintenanceTemplate: () => request('/api/mantenimiento/plantilla'),
+  getVehicleMaintenance: (vehicleId) => request(`/api/vehicles/${vehicleId}/mantenimiento`),
+  createMaintenancePlan: (vehicleId, payload) => request(`/api/vehicles/${vehicleId}/mantenimiento/planes`, {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  }),
+  applyMaintenanceTemplate: (vehicleId) => request(`/api/vehicles/${vehicleId}/mantenimiento/planes/plantilla`, {
+    method: 'POST',
+  }),
+  updateMaintenancePlan: (planId, payload) => request(`/api/mantenimiento/planes/${planId}`, {
+    method: 'PUT',
+    body: JSON.stringify(payload),
+  }),
+  deleteMaintenancePlan: (planId) => request(`/api/mantenimiento/planes/${planId}`, {
+    method: 'DELETE',
+  }),
+  createMaintenanceService: (vehicleId, payload) => request(`/api/vehicles/${vehicleId}/servicios`, {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  }),
+  updateMaintenanceService: (serviceId, payload) => request(`/api/servicios/${serviceId}`, {
+    method: 'PUT',
+    body: JSON.stringify(payload),
+  }),
+  deleteMaintenanceService: (serviceId) => request(`/api/servicios/${serviceId}`, {
+    method: 'DELETE',
+  }),
+  listVehicleDocuments: (vehicleId) => request(`/api/vehicles/${vehicleId}/documentos`),
+  createVehicleDocument: (vehicleId, payload) => request(`/api/vehicles/${vehicleId}/documentos`, {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  }),
+  updateVehicleDocument: (docId, payload) => request(`/api/documentos/${docId}`, {
+    method: 'PUT',
+    body: JSON.stringify(payload),
+  }),
+  deleteVehicleDocument: (docId) => request(`/api/documentos/${docId}`, {
+    method: 'DELETE',
+  }),
+  getAlerts: () => request('/api/alertas'),
+  getReport: (params = {}) => request(`/api/reportes${buildReportQuery(params)}`),
 };

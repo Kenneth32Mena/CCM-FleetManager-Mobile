@@ -4,7 +4,7 @@ import { colors, radii } from '../theme';
 
 export default function Pill({ active = true, variant, children, style }) {
   const resolved = variant || (active ? 'active' : 'inactive');
-  const showDot = resolved === 'active' || resolved === 'warning';
+  const showDot = resolved === 'active' || resolved === 'warning' || resolved === 'info';
 
   return (
     <View
@@ -12,6 +12,7 @@ export default function Pill({ active = true, variant, children, style }) {
         styles.pill,
         resolved === 'active' && styles.active,
         resolved === 'warning' && styles.warning,
+        resolved === 'info' && styles.info,
         resolved === 'inactive' && styles.inactive,
         style,
       ]}
@@ -20,7 +21,11 @@ export default function Pill({ active = true, variant, children, style }) {
         <View
           style={[
             styles.dot,
-            resolved === 'active' ? styles.dotActive : styles.dotWarning,
+            resolved === 'active'
+              ? styles.dotActive
+              : resolved === 'warning'
+                ? styles.dotWarning
+                : styles.dotInfo,
           ]}
         />
       )}
@@ -29,6 +34,7 @@ export default function Pill({ active = true, variant, children, style }) {
           styles.text,
           resolved === 'active' && styles.activeText,
           resolved === 'warning' && styles.warningText,
+          resolved === 'info' && styles.infoText,
           resolved === 'inactive' && styles.inactiveText,
         ]}
       >
@@ -59,6 +65,9 @@ const styles = StyleSheet.create({
   dotWarning: {
     backgroundColor: colors.tertiary,
   },
+  dotInfo: {
+    backgroundColor: colors.primary,
+  },
   active: {
     borderWidth: 1,
     borderColor: colors.secondaryBorder,
@@ -68,6 +77,11 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.tertiaryBorder,
     backgroundColor: colors.tertiaryBg,
+  },
+  info: {
+    borderWidth: 1,
+    borderColor: colors.primaryBorderSoft,
+    backgroundColor: colors.primaryBg,
   },
   inactive: {
     backgroundColor: colors.errorContainer,
@@ -83,6 +97,9 @@ const styles = StyleSheet.create({
   },
   warningText: {
     color: colors.tertiary,
+  },
+  infoText: {
+    color: colors.primary,
   },
   inactiveText: {
     color: colors.onErrorContainer,

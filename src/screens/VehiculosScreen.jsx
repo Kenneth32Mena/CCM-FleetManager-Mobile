@@ -9,6 +9,15 @@ import Button from '../components/Button';
 import Field from '../components/Field';
 import Pill from '../components/Pill';
 import Select from '../components/Select';
+import HealthBadge from '../components/HealthBadge';
+import VehiclePhase2Tabs from '../components/VehiclePhase2Tabs';
+
+const DETAIL_TABS = [
+  { key: 'combustible', label: 'Combustible' },
+  { key: 'mantenimiento', label: 'Mantenimiento' },
+  { key: 'documentos', label: 'Documentos' },
+  { key: 'kilometraje', label: 'Kilometraje' },
+];
 
 const emptyVehicle = {
   brand: '',
@@ -55,8 +64,15 @@ export default function VehiculosScreen({
   selectedVehicle,
   detailOpen,
   setDetailOpen,
+  detailTab = 'combustible',
+  setDetailTab,
   history,
   setHistory,
+  mileageHistory = [],
+  alertsSummary,
+  refreshVersion = 0,
+  onDataChanged,
+  onGoToAlerts,
   isLoading,
   error,
   setError,
@@ -97,6 +113,13 @@ export default function VehiculosScreen({
   );
 
   const inactiveCount = vehicles.length - activeCount;
+
+  const averageHealth = useMemo(() => {
+    const active = vehicles.filter((v) => v.active !== false);
+    if (!active.length) return 100;
+    const sum = active.reduce((acc, v) => acc + Number(v.healthScore ?? 100), 0);
+    return Math.round(sum / active.length);
+  }, [vehicles]);
 
   const filteredVehicles = useMemo(() => {
     if (filter === 'routed') return routedVehicles;
@@ -165,6 +188,7 @@ export default function VehiculosScreen({
       setSelectedId(vehicle.id);
       setForm(emptyVehicle);
       setIsFormOpen(false);
+      onDataChanged?.();
     } catch (saveError) {
       setError(`No se pudo guardar el vehículo: ${saveError.message}`);
     }
@@ -184,6 +208,7 @@ export default function VehiculosScreen({
       setVehicles(sortVehicles(data));
       setHistory(await api.listVehicleFuelHistory(selectedVehicle.id));
       setActionModal(null);
+      onDataChanged?.();
     } catch (mileageError) {
       setError(`No se pudo actualizar el odómetro: ${mileageError.message}`);
     }
@@ -202,6 +227,7 @@ export default function VehiculosScreen({
       setSelectedId(sortedVehicles[0]?.id ?? null);
       setActionModal(null);
       setDetailOpen(false);
+      onDataChanged?.();
     } catch (deleteError) {
       setError(`No se pudo eliminar el vehículo: ${deleteError.message}`);
     }
@@ -221,6 +247,7 @@ export default function VehiculosScreen({
         String(entry.id) === String(updated.id) ? updated : entry
       ))));
       setActionModal(null);
+      onDataChanged?.();
     } catch (statusError) {
       setError(`No se pudo ${action} el vehículo: ${statusError.message}`);
     }
@@ -387,6 +414,12 @@ export default function VehiculosScreen({
           </Button>
         </View>
 
+        <HealthBadge
+          score={selectedVehicle.healthScore}
+          status={selectedVehicle.healthStatus}
+          label={selectedVehicle.healthLabel}
+        />
+
         <View style={styles.specsGrid}>
           <View style={styles.specCard}>
             <Text style={styles.specLabel}>Conductor</Text>
@@ -408,62 +441,89 @@ export default function VehiculosScreen({
           </View>
         </View>
 
-        <View style={styles.section}>
-          <View style={styles.sectionBar}>
-            <View style={styles.titleWithBadge}>
-              <Text style={typography.headlineMd}>Historial de combustible</Text>
-              <View style={styles.countBadge}>
-                <Text style={styles.countBadgeText}>{history.length}</Text>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.subTabsRow}>
+          {DETAIL_TABS.map((tab) => {
+            const active = detailTab === tab.key;
+            return (
+              <TouchableOpacity
+                key={tab.key}
+                activeOpacity={0.85}
+                style={[styles.subTab, active && styles.subTabActive]}
+                onPress={() => setDetailTab?.(tab.key)}
+              >
+                <Text style={[styles.subTabText, active && styles.subTabTextActive]}>{tab.label}</Text>
+              </TouchableOpacity>
+            );
+          })}
+        </ScrollView>
+
+        {detailTab === 'combustible' ? (
+          <View style={styles.section}>
+            <View style={styles.sectionBar}>
+              <View style={styles.titleWithBadge}>
+                <Text style={typography.headlineMd}>Historial de combustible</Text>
+                <View style={styles.countBadge}>
+                  <Text style={styles.countBadgeText}>{history.length}</Text>
+                </View>
               </View>
             </View>
-          </View>
 
-          {history.length === 0 ? (
-            <View style={styles.emptyCard}>
-              <Text style={styles.emptyText}>Sin cargas de combustible registradas.</Text>
-            </View>
-          ) : (
-            <View style={styles.listGap}>
-              {history.slice(0, 6).map((entry) => (
-                <View key={entry.id} style={styles.fuelCard}>
-                  <View style={styles.fuelTop}>
-                    <View style={styles.fuelTopLeft}>
-                      <View style={styles.iconWell}>
-                        <FuelGlyph tint={colors.secondary} />
+            {history.length === 0 ? (
+              <View style={styles.emptyCard}>
+                <Text style={styles.emptyText}>Sin cargas de combustible registradas.</Text>
+              </View>
+            ) : (
+              <View style={styles.listGap}>
+                {history.slice(0, 6).map((entry) => (
+                  <View key={entry.id} style={styles.fuelCard}>
+                    <View style={styles.fuelTop}>
+                      <View style={styles.fuelTopLeft}>
+                        <View style={styles.iconWell}>
+                          <FuelGlyph tint={colors.secondary} />
+                        </View>
+                        <View>
+                          <Text style={styles.fuelOdo}>
+                            {entry.odometer != null ? `${formatMileage(Number(entry.odometer))} km` : '—'}
+                          </Text>
+                          <Text style={typography.monoSm}>{formatShortDate(entry.date)}</Text>
+                        </View>
                       </View>
-                      <View>
-                        <Text style={styles.fuelOdo}>
-                          {entry.odometer != null ? `${formatMileage(Number(entry.odometer))} km` : '—'}
+                      <Text style={styles.fuelAmount}>{formatMoney(entry.amount)}</Text>
+                    </View>
+
+                    <View style={styles.fuelMetrics}>
+                      <View style={styles.metricCol}>
+                        <Text style={styles.metricLabel}>Litros</Text>
+                        <Text style={styles.metricVal}>{Number(entry.liters).toFixed(2)} L</Text>
+                      </View>
+                      <View style={styles.metricCol}>
+                        <Text style={styles.metricLabel}>Rendimiento</Text>
+                        <Text style={[styles.metricVal, entry.kilometersPerLiter != null && styles.textGreen]}>
+                          {entry.kilometersPerLiter != null ? `${Number(entry.kilometersPerLiter).toFixed(1)} km/L` : '—'}
                         </Text>
-                        <Text style={typography.monoSm}>{formatShortDate(entry.date)}</Text>
+                      </View>
+                      <View style={styles.metricCol}>
+                        <Text style={styles.metricLabel}>Costo / km</Text>
+                        <Text style={styles.metricVal}>
+                          {entry.costPerKilometer != null ? formatMoney(entry.costPerKilometer) : '—'}
+                        </Text>
                       </View>
                     </View>
-                    <Text style={styles.fuelAmount}>{formatMoney(entry.amount)}</Text>
                   </View>
-
-                  <View style={styles.fuelMetrics}>
-                    <View style={styles.metricCol}>
-                      <Text style={styles.metricLabel}>Litros</Text>
-                      <Text style={styles.metricVal}>{Number(entry.liters).toFixed(2)} L</Text>
-                    </View>
-                    <View style={styles.metricCol}>
-                      <Text style={styles.metricLabel}>Rendimiento</Text>
-                      <Text style={[styles.metricVal, entry.kilometersPerLiter != null && styles.textGreen]}>
-                        {entry.kilometersPerLiter != null ? `${Number(entry.kilometersPerLiter).toFixed(1)} km/L` : '—'}
-                      </Text>
-                    </View>
-                    <View style={styles.metricCol}>
-                      <Text style={styles.metricLabel}>Costo / km</Text>
-                      <Text style={styles.metricVal}>
-                        {entry.costPerKilometer != null ? formatMoney(entry.costPerKilometer) : '—'}
-                      </Text>
-                    </View>
-                  </View>
-                </View>
-              ))}
-            </View>
-          )}
-        </View>
+                ))}
+              </View>
+            )}
+          </View>
+        ) : (
+          <VehiclePhase2Tabs
+            vehicle={selectedVehicle}
+            activeTab={detailTab}
+            mileageHistory={mileageHistory}
+            refreshVersion={refreshVersion}
+            onDataChanged={onDataChanged}
+            onRequestWeekMileage={onRequestWeekMileage}
+          />
+        )}
 
         <View style={styles.dangerSection}>
           <Button
@@ -523,6 +583,39 @@ export default function VehiculosScreen({
             {inactiveCount === 0 ? 'Todas operativas' : `${activeCount} operativas`}
           </Text>
         </View>
+      </View>
+
+      <View style={styles.bentoRow}>
+        <View style={styles.kpiCard}>
+          <Text style={[typography.eyebrow, styles.kpiEyebrowGreen]}>Salud promedio</Text>
+          <View style={styles.kpiValRow}>
+            <Text style={styles.kpiValue}>{averageHealth}</Text>
+            <Text style={typography.monoSm}>/ 100</Text>
+          </View>
+          <Text style={typography.bodySm}>Mantenimiento + docs</Text>
+        </View>
+
+        <TouchableOpacity
+          activeOpacity={0.85}
+          style={[styles.kpiCard, styles.kpiCardAction]}
+          onPress={onGoToAlerts}
+        >
+          <Text
+            style={[
+              typography.eyebrow,
+              Number(alertsSummary?.critical || 0) > 0 ? styles.kpiEyebrowError : styles.kpiEyebrowWarn,
+            ]}
+          >
+            Alertas activas
+          </Text>
+          <View style={styles.kpiValRow}>
+            <Text style={styles.kpiValue}>{Number(alertsSummary?.total || 0)}</Text>
+            <Text style={typography.bodySm}>
+              {Number(alertsSummary?.critical || 0)} crít.
+            </Text>
+          </View>
+          <Text style={styles.kpiLink}>Ver alertas ›</Text>
+        </TouchableOpacity>
       </View>
 
       <View style={styles.section}>
@@ -594,6 +687,12 @@ export default function VehiculosScreen({
                     </View>
                   </View>
                   <View style={styles.rowRight}>
+                    <HealthBadge
+                      score={vehicle.healthScore}
+                      status={vehicle.healthStatus}
+                      label={vehicle.healthLabel}
+                      compact
+                    />
                     <Pill variant={st.variant}>{st.label}</Pill>
                     <Text style={styles.chevron}>›</Text>
                   </View>
@@ -1080,5 +1179,44 @@ const styles = StyleSheet.create({
   },
   flexBtn: {
     flex: 1,
+  },
+  kpiCardAction: {
+    borderColor: colors.primaryBorderSoft,
+  },
+  kpiEyebrowWarn: {
+    color: colors.tertiary,
+  },
+  kpiEyebrowError: {
+    color: colors.error,
+  },
+  kpiLink: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: colors.primary,
+  },
+  subTabsRow: {
+    flexDirection: 'row',
+    gap: 8,
+    paddingBottom: 2,
+  },
+  subTab: {
+    borderRadius: radii.sm,
+    borderWidth: 1,
+    borderColor: colors.outlineVariant,
+    backgroundColor: colors.surfaceLow,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+  },
+  subTabActive: {
+    borderColor: colors.primary,
+    backgroundColor: colors.primaryBg,
+  },
+  subTabText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: colors.onSurfaceVariant,
+  },
+  subTabTextActive: {
+    color: colors.primary,
   },
 });

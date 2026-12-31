@@ -8,6 +8,8 @@ import AppModal from '../components/Modal';
 import Button from '../components/Button';
 import VehiculosScreen from './VehiculosScreen';
 import CargaCombustibleScreen from './CargaCombustibleScreen';
+import AlertasScreen from './AlertasScreen';
+import ReportesScreen from './ReportesScreen';
 import CuentaScreen from './CuentaScreen';
 
 function NavIcon({ type, active }) {
@@ -33,6 +35,24 @@ function NavIcon({ type, active }) {
       </View>
     );
   }
+  if (type === 'alerts') {
+    return (
+      <View style={styles.iconBellWrap}>
+        <View style={[styles.iconBellDome, { borderColor: tint, backgroundColor: active ? tint : 'transparent' }]} />
+        <View style={[styles.iconBellBase, { backgroundColor: tint }]} />
+        <View style={[styles.iconBellClapper, { backgroundColor: tint }]} />
+      </View>
+    );
+  }
+  if (type === 'reports') {
+    return (
+      <View style={styles.iconChartWrap}>
+        <View style={[styles.iconBar, styles.iconBarSm, { backgroundColor: tint }]} />
+        <View style={[styles.iconBar, styles.iconBarLg, { backgroundColor: tint }]} />
+        <View style={[styles.iconBar, styles.iconBarMd, { backgroundColor: tint }]} />
+      </View>
+    );
+  }
   return (
     <View style={styles.iconUserWrap}>
       <View style={[styles.iconUserHead, { borderColor: tint, backgroundColor: active ? tint : 'transparent' }]} />
@@ -41,16 +61,33 @@ function NavIcon({ type, active }) {
   );
 }
 
+const EMPTY_ALERTS = {
+  summary: {
+    total: 0,
+    critical: 0,
+    warning: 0,
+    pending: 0,
+    byCategory: { mantenimiento: 0, documento: 0, kilometraje: 0 },
+  },
+  alerts: [],
+  vehicleHealth: {},
+};
+
 export default function HomeScreen({ user, onSignOut }) {
   const [vehicles, setVehicles] = useState([]);
   const [conductors, setConductors] = useState([]);
   const [routes, setRoutes] = useState([]);
   const [selectedId, setSelectedId] = useState(null);
   const [vehicleDetailOpen, setVehicleDetailOpen] = useState(false);
+  const [detailTab, setDetailTab] = useState('combustible');
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState('');
   const [history, setHistory] = useState([]);
-  const [fuelVersion, setFuelVersion] = useState(0);
+  const [mileageHistory, setMileageHistory] = useState([]);
+  const [alertsData, setAlertsData] = useState(EMPTY_ALERTS);
+  const [alertsLoading, setAlertsLoading] = useState(false);
+  const [alertsError, setAlertsError] = useState('');
+  const [dataVersion, setDataVersion] = useState(0);
   const [activeModule, setActiveModule] = useState('vehicles');
   const [weekTargetId, setWeekTargetId] = useState(null);
   const [workedDays, setWorkedDays] = useState([]);
@@ -75,9 +112,50 @@ export default function HomeScreen({ user, onSignOut }) {
             ? 'Selecciona al menos un día trabajado.'
             : '';
 
+  async function refreshAlerts() {
+    setAlertsLoading(true);
+    setAlertsError('');
+    try {
+      setAlertsData(await api.getAlerts());
+    } catch (loadError) {
+      setAlertsError(`No se pudieron cargar las alertas: ${loadError.message}`);
+    } finally {
+      setAlertsLoading(false);
+    }
+  }
+
+  async function refreshVehiclesAndAlerts() {
+    const [data] = await Promise.all([
+      api.listVehicles(),
+      refreshAlerts(),
+    ]);
+    const sorted = sortVehicles(data);
+    setVehicles(sorted);
+    return sorted;
+  }
+
+  async function refreshVehicleHistories(vehicleId) {
+    if (!vehicleId) {
+      setHistory([]);
+      setMileageHistory([]);
+      return;
+    }
+    const [fuel, mileage] = await Promise.all([
+      api.listVehicleFuelHistory(vehicleId).catch(() => []),
+      api.listMileageHistory(vehicleId).catch(() => []),
+    ]);
+    setHistory(fuel);
+    setMileageHistory(mileage);
+  }
+
+  function handleDataChanged() {
+    refreshVehiclesAndAlerts().catch(() => {});
+    setDataVersion((current) => current + 1);
+  }
+
   useEffect(() => {
     let alive = true;
-    async function loadVehicles() {
+    async function loadInitial() {
       try {
         const [data, conductorData, routeData] = await Promise.all([
           api.listVehicles(),
@@ -89,13 +167,14 @@ export default function HomeScreen({ user, onSignOut }) {
         setVehicles(sortedVehicles);
         setConductors(conductorData);
         setRoutes(routeData);
-        setSelectedId(sortedVehicles[0]?.id ?? null);
+        setSelectedId((current) => current ?? sortedVehicles[0]?.id ?? null);
+        await refreshAlerts();
       } catch (queryError) {
         if (alive) setError(`No se pudieron cargar los vehículos: ${queryError.message}`);
       }
       if (alive) setIsLoading(false);
     }
-    loadVehicles();
+    loadInitial();
     return () => {
       alive = false;
     };
@@ -104,15 +183,22 @@ export default function HomeScreen({ user, onSignOut }) {
   useEffect(() => {
     if (!selectedVehicle) {
       setHistory([]);
+      setMileageHistory([]);
       return;
     }
-    api.listVehicleFuelHistory(selectedVehicle.id).then(setHistory).catch(() => setHistory([]));
-  }, [selectedVehicle?.id, fuelVersion]);
+    refreshVehicleHistories(selectedVehicle.id);
+  }, [selectedVehicle?.id, dataVersion]);
 
   function openWeekModal(vehicle) {
+    if (!vehicle) return;
     setWeekError('');
     setWorkedDays([]);
     setWeekTargetId(vehicle.id);
+  }
+
+  function openWeekModalById(vehicleId) {
+    const target = vehicles.find((item) => String(item.id) === String(vehicleId));
+    if (target) openWeekModal(target);
   }
 
   function closeWeekModal() {
@@ -136,17 +222,24 @@ export default function HomeScreen({ user, onSignOut }) {
     setWeekSubmitting(true);
     try {
       await api.advanceMileageByWorkedDays(weekTarget.id, workedDays);
-      const data = await api.listVehicles();
-      setVehicles(sortVehicles(data));
+      await refreshVehiclesAndAlerts();
       if (String(selectedVehicle?.id) === String(weekTarget.id)) {
-        setHistory(await api.listVehicleFuelHistory(weekTarget.id));
+        await refreshVehicleHistories(weekTarget.id);
       }
+      setDataVersion((current) => current + 1);
       closeWeekModal();
     } catch (advanceError) {
       setWeekError(`No se pudo actualizar el kilometraje: ${advanceError.message}`);
     } finally {
       setWeekSubmitting(false);
     }
+  }
+
+  function openVehicleFromAlert(vehicleId, targetTab) {
+    setSelectedId(vehicleId);
+    setDetailTab(targetTab || 'combustible');
+    setVehicleDetailOpen(true);
+    setActiveModule('vehicles');
   }
 
   const totalMileage = useMemo(
@@ -160,6 +253,9 @@ export default function HomeScreen({ user, onSignOut }) {
     }
     setActiveModule(tab);
   }
+
+  const alertCount = Number(alertsData?.summary?.total || 0);
+  const criticalCount = Number(alertsData?.summary?.critical || 0);
 
   return (
     <View
@@ -183,8 +279,15 @@ export default function HomeScreen({ user, onSignOut }) {
               selectedVehicle={selectedVehicle}
               detailOpen={vehicleDetailOpen}
               setDetailOpen={setVehicleDetailOpen}
+              detailTab={detailTab}
+              setDetailTab={setDetailTab}
               history={history}
               setHistory={setHistory}
+              mileageHistory={mileageHistory}
+              alertsSummary={alertsData?.summary}
+              refreshVersion={dataVersion}
+              onDataChanged={handleDataChanged}
+              onGoToAlerts={() => setActiveModule('alerts')}
               isLoading={isLoading}
               error={error}
               setError={setError}
@@ -202,7 +305,34 @@ export default function HomeScreen({ user, onSignOut }) {
               vehicles={vehicles}
               routes={routes}
               onRequestMileageUpdate={openWeekModal}
-              onFuelChanged={() => setFuelVersion((current) => current + 1)}
+              onFuelChanged={handleDataChanged}
+              onOpenAccount={() => setActiveModule('account')}
+            />
+          </ScrollView>
+        )}
+
+        {activeModule === 'alerts' && (
+          <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
+            <AlertasScreen
+              user={user}
+              alertsData={alertsData}
+              loading={alertsLoading}
+              error={alertsError}
+              onRefresh={refreshVehiclesAndAlerts}
+              onOpenVehicle={openVehicleFromAlert}
+              onRequestMileageUpdate={openWeekModalById}
+              onOpenAccount={() => setActiveModule('account')}
+            />
+          </ScrollView>
+        )}
+
+        {activeModule === 'reports' && (
+          <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
+            <ReportesScreen
+              user={user}
+              vehicles={vehicles}
+              routes={routes}
+              refreshVersion={dataVersion}
               onOpenAccount={() => setActiveModule('account')}
             />
           </ScrollView>
@@ -229,7 +359,9 @@ export default function HomeScreen({ user, onSignOut }) {
           accessibilityState={{ selected: activeModule === 'vehicles' }}
         >
           <NavIcon type="fleet" active={activeModule === 'vehicles'} />
-          <Text style={[styles.navLabel, activeModule === 'vehicles' && styles.navLabelActive]}>Flota</Text>
+          <Text style={[styles.navLabel, activeModule === 'vehicles' && styles.navLabelActive]} numberOfLines={1}>
+            Flota
+          </Text>
         </TouchableOpacity>
 
         <TouchableOpacity
@@ -240,7 +372,44 @@ export default function HomeScreen({ user, onSignOut }) {
           accessibilityState={{ selected: activeModule === 'fuel' }}
         >
           <NavIcon type="fuel" active={activeModule === 'fuel'} />
-          <Text style={[styles.navLabel, activeModule === 'fuel' && styles.navLabelActive]}>Gasolinera</Text>
+          <Text style={[styles.navLabel, activeModule === 'fuel' && styles.navLabelActive]} numberOfLines={1}>
+            Diesel
+          </Text>
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          activeOpacity={0.8}
+          style={styles.navItem}
+          onPress={() => pressTab('alerts')}
+          accessibilityRole="tab"
+          accessibilityState={{ selected: activeModule === 'alerts' }}
+        >
+          <View style={styles.navIconBadgeWrap}>
+            <NavIcon type="alerts" active={activeModule === 'alerts'} />
+            {alertCount > 0 && (
+              <View style={[styles.navBadge, criticalCount > 0 ? styles.navBadgeCrit : styles.navBadgeWarn]}>
+                <Text style={[styles.navBadgeText, criticalCount > 0 ? styles.navBadgeTextCrit : styles.navBadgeTextWarn]}>
+                  {alertCount > 99 ? '99+' : alertCount}
+                </Text>
+              </View>
+            )}
+          </View>
+          <Text style={[styles.navLabel, activeModule === 'alerts' && styles.navLabelActive]} numberOfLines={1}>
+            Alertas
+          </Text>
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          activeOpacity={0.8}
+          style={styles.navItem}
+          onPress={() => pressTab('reports')}
+          accessibilityRole="tab"
+          accessibilityState={{ selected: activeModule === 'reports' }}
+        >
+          <NavIcon type="reports" active={activeModule === 'reports'} />
+          <Text style={[styles.navLabel, activeModule === 'reports' && styles.navLabelActive]} numberOfLines={1}>
+            Reportes
+          </Text>
         </TouchableOpacity>
 
         <TouchableOpacity
@@ -251,7 +420,9 @@ export default function HomeScreen({ user, onSignOut }) {
           accessibilityState={{ selected: activeModule === 'account' }}
         >
           <NavIcon type="account" active={activeModule === 'account'} />
-          <Text style={[styles.navLabel, activeModule === 'account' && styles.navLabelActive]}>Cuenta</Text>
+          <Text style={[styles.navLabel, activeModule === 'account' && styles.navLabelActive]} numberOfLines={1}>
+            Cuenta
+          </Text>
         </TouchableOpacity>
       </View>
 
@@ -334,9 +505,9 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surfaceLowest,
     borderTopWidth: 1,
     borderTopColor: colors.outlineVariant,
-    paddingHorizontal: 16,
+    paddingHorizontal: 6,
     paddingVertical: 8,
-    gap: 8,
+    gap: 2,
   },
   navItem: {
     flex: 1,
@@ -346,11 +517,47 @@ const styles = StyleSheet.create({
     paddingVertical: 6,
     borderRadius: radii.sm,
   },
+  navIconBadgeWrap: {
+    position: 'relative',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  navBadge: {
+    position: 'absolute',
+    top: -6,
+    right: -11,
+    minWidth: 16,
+    height: 16,
+    borderRadius: 8,
+    paddingHorizontal: 4,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  navBadgeCrit: {
+    backgroundColor: colors.errorContainer,
+  },
+  navBadgeWarn: {
+    backgroundColor: colors.tertiaryBg,
+    borderWidth: 1,
+    borderColor: colors.tertiaryBorder,
+  },
+  navBadgeText: {
+    fontFamily: monoFont,
+    fontSize: 9,
+    fontWeight: '700',
+    lineHeight: 11,
+  },
+  navBadgeTextCrit: {
+    color: colors.onErrorContainer,
+  },
+  navBadgeTextWarn: {
+    color: colors.tertiary,
+  },
   navLabel: {
-    fontSize: 12,
+    fontSize: 11,
     fontWeight: '600',
-    lineHeight: 14,
-    letterSpacing: 0.4,
+    lineHeight: 13,
+    letterSpacing: 0.2,
     color: colors.onSurfaceVariant,
   },
   navLabelActive: {
@@ -403,6 +610,54 @@ const styles = StyleSheet.create({
     borderTopRightRadius: 3,
     borderBottomRightRadius: 3,
     marginLeft: -1,
+  },
+  iconBellWrap: {
+    alignItems: 'center',
+    justifyContent: 'flex-end',
+    width: 18,
+    height: 17,
+  },
+  iconBellDome: {
+    width: 12,
+    height: 11,
+    borderTopLeftRadius: 6,
+    borderTopRightRadius: 6,
+    borderWidth: 1.7,
+    borderBottomWidth: 0,
+  },
+  iconBellBase: {
+    width: 16,
+    height: 2,
+    borderRadius: 1,
+  },
+  iconBellClapper: {
+    width: 4,
+    height: 2,
+    borderBottomLeftRadius: 2,
+    borderBottomRightRadius: 2,
+    marginTop: 1,
+  },
+  iconChartWrap: {
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    justifyContent: 'center',
+    gap: 2.5,
+    width: 18,
+    height: 17,
+    paddingBottom: 1,
+  },
+  iconBar: {
+    width: 4,
+    borderRadius: 1,
+  },
+  iconBarSm: {
+    height: 7,
+  },
+  iconBarMd: {
+    height: 11,
+  },
+  iconBarLg: {
+    height: 15,
   },
   iconUserWrap: {
     alignItems: 'center',
