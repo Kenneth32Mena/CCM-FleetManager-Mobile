@@ -1,14 +1,29 @@
 import React, { useState } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { supabase } from '../lib/supabase';
-import { colors, typography } from '../theme';
+import { colors, radii, typography } from '../theme';
 import Button from '../components/Button';
 import Field from '../components/Field';
+
+function BrandMark() {
+  return (
+    <View style={styles.brandBox}>
+      <View style={styles.busBody}>
+        <View style={styles.busWindow} />
+        <View style={styles.busLights}>
+          <View style={styles.busLight} />
+          <View style={styles.busLight} />
+        </View>
+      </View>
+    </View>
+  );
+}
 
 export default function AuthScreen({ onAuthenticated, notice = '', onNoticeShown }) {
   const [view, setView] = useState('login');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -73,55 +88,80 @@ export default function AuthScreen({ onAuthenticated, notice = '', onNoticeShown
       <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
           <View style={styles.card}>
-            <Text style={typography.eyebrow}>CCM FleetManager</Text>
-            <Text style={typography.h1}>{heading}</Text>
-            <Text style={typography.muted}>{subtitle}</Text>
+            <View style={styles.brandRow}>
+              <BrandMark />
+              <Text style={typography.eyebrow}>CCM FleetManager</Text>
+            </View>
+
+            <View style={styles.headingBlock}>
+              <Text style={typography.headlineLg}>{heading}</Text>
+              <Text style={styles.subtitle}>{subtitle}</Text>
+            </View>
 
             {notice !== '' && <Text style={[styles.alert, styles.alertWarn]}>{notice}</Text>}
             {error !== '' && <Text style={[styles.alert, styles.alertError]}>{error}</Text>}
             {message !== '' && <Text style={[styles.alert, styles.alertSuccess]}>{message}</Text>}
 
-            <Field
-              label="Correo electrónico"
-              value={email}
-              onChangeText={setEmail}
-              placeholder="correo@ejemplo.com"
-              keyboardType="email-address"
-              autoCapitalize="none"
-              autoCorrect={false}
-              required
-            />
-            {view !== 'forgot' && (
+            <View style={styles.form}>
               <Field
-                label="Contraseña"
-                value={password}
-                onChangeText={setPassword}
-                secureTextEntry
+                label="Correo electrónico"
+                value={email}
+                onChangeText={setEmail}
+                placeholder="operador@ccmflota.com"
+                keyboardType="email-address"
+                autoCapitalize="none"
+                autoCorrect={false}
                 required
               />
-            )}
 
-            <Button variant="primary" onPress={submit} loading={submitting} style={styles.submit}>
-              {view === 'register' ? 'Crear cuenta' : view === 'forgot' ? 'Enviar enlace' : 'Entrar'}
-            </Button>
+              {view !== 'forgot' && (
+                <Field
+                  label="Contraseña"
+                  labelRight={view === 'login' ? (
+                    <TouchableOpacity onPress={() => switchView('forgot')}>
+                      <Text style={styles.forgotLink}>¿Olvidaste tu contraseña?</Text>
+                    </TouchableOpacity>
+                  ) : null}
+                  value={password}
+                  onChangeText={setPassword}
+                  placeholder="Ingresa tu contraseña"
+                  secureTextEntry={!showPassword}
+                  rightElement={(
+                    <TouchableOpacity
+                      style={styles.toggleBtn}
+                      onPress={() => setShowPassword((current) => !current)}
+                      accessibilityLabel={showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}
+                    >
+                      <Text style={styles.toggleBtnText}>{showPassword ? 'Ocultar' : 'Ver'}</Text>
+                    </TouchableOpacity>
+                  )}
+                  required
+                />
+              )}
 
-            {view === 'login' && (
-              <TouchableOpacity style={styles.link} onPress={() => switchView('forgot')}>
-                <Text style={styles.linkText}>¿Olvidaste tu contraseña?</Text>
-              </TouchableOpacity>
-            )}
+              <Button variant="primary" onPress={submit} loading={submitting} fullWidth style={styles.submit}>
+                {view === 'register' ? 'Crear cuenta' : view === 'forgot' ? 'Enviar enlace' : 'Entrar'}
+              </Button>
+            </View>
 
-            {view === 'forgot' ? (
-              <TouchableOpacity style={styles.link} onPress={() => switchView('login')}>
-                <Text style={styles.linkText}>Volver a iniciar sesión</Text>
-              </TouchableOpacity>
-            ) : (
-              <TouchableOpacity style={styles.link} onPress={() => switchView(view === 'register' ? 'login' : 'register')}>
-                <Text style={styles.linkText}>
-                  {view === 'register' ? 'Ya tengo una cuenta' : 'Crear una cuenta'}
-                </Text>
-              </TouchableOpacity>
-            )}
+            <View style={styles.footer}>
+              {view === 'forgot' ? (
+                <TouchableOpacity onPress={() => switchView('login')}>
+                  <Text style={styles.footerLink}>Volver a iniciar sesión</Text>
+                </TouchableOpacity>
+              ) : (
+                <>
+                  <Text style={styles.footerLabel}>
+                    {view === 'register' ? '¿Ya tienes cuenta?' : '¿Nuevo operador?'}
+                  </Text>
+                  <TouchableOpacity onPress={() => switchView(view === 'register' ? 'login' : 'register')}>
+                    <Text style={styles.footerLink}>
+                      {view === 'register' ? 'Iniciar sesión' : 'Crear una cuenta'}
+                    </Text>
+                  </TouchableOpacity>
+                </>
+              )}
+            </View>
           </View>
         </ScrollView>
       </KeyboardAvoidingView>
@@ -132,7 +172,7 @@ export default function AuthScreen({ onAuthenticated, notice = '', onNoticeShown
 const styles = StyleSheet.create({
   screen: {
     flex: 1,
-    backgroundColor: colors.ink,
+    backgroundColor: colors.background,
   },
   flex: {
     flex: 1,
@@ -140,57 +180,128 @@ const styles = StyleSheet.create({
   scroll: {
     flexGrow: 1,
     justifyContent: 'center',
-    padding: 20,
+    padding: 16,
   },
   card: {
     width: '100%',
     maxWidth: 420,
     alignSelf: 'center',
-    borderRadius: 24,
+    borderRadius: radii.lg,
     borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.authCardBg,
-    padding: 26,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 24 },
-    shadowOpacity: 0.4,
-    shadowRadius: 35,
-    elevation: 12,
+    borderColor: colors.outlineVariant,
+    backgroundColor: colors.surfaceContainer,
+    padding: 20,
+    gap: 20,
   },
-  alert: {
-    borderRadius: 12,
+  brandRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  brandBox: {
+    width: 36,
+    height: 36,
+    borderRadius: radii.sm,
     borderWidth: 1,
-    padding: 12,
+    borderColor: colors.primaryBorderSoft,
+    backgroundColor: colors.surfaceHigh,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  busBody: {
+    width: 18,
+    height: 16,
+    borderRadius: 4,
+    borderWidth: 1.8,
+    borderColor: colors.primary,
+    padding: 2,
+    justifyContent: 'space-between',
+  },
+  busWindow: {
+    height: 6,
+    borderRadius: 1.5,
+    backgroundColor: colors.primary,
+    opacity: 0.75,
+  },
+  busLights: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    paddingHorizontal: 1,
+  },
+  busLight: {
+    width: 3,
+    height: 3,
+    borderRadius: 1.5,
+    backgroundColor: colors.primary,
+  },
+  headingBlock: {
+    gap: 4,
+  },
+  subtitle: {
     fontSize: 14,
     lineHeight: 20,
-    marginBottom: 12,
+    color: colors.onSurfaceVariant,
+  },
+  form: {
+    gap: 2,
+  },
+  forgotLink: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: colors.primary,
+  },
+  toggleBtn: {
+    paddingHorizontal: 8,
+    paddingVertical: 6,
+    borderRadius: radii.xs,
+  },
+  toggleBtnText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: colors.primary,
+  },
+  alert: {
+    borderRadius: radii.sm,
+    borderWidth: 1,
+    padding: 12,
+    fontSize: 13,
+    lineHeight: 18,
+    fontWeight: '600',
   },
   alertWarn: {
-    backgroundColor: colors.warnBg,
-    borderColor: colors.warnBorder,
-    color: colors.warnText,
+    backgroundColor: colors.tertiaryBg,
+    borderColor: colors.tertiaryBorder,
+    color: colors.tertiary,
   },
   alertError: {
-    backgroundColor: colors.dangerBgStrong,
-    borderColor: colors.dangerBorderStrong,
-    color: colors.dangerMint,
+    backgroundColor: colors.errorContainer,
+    borderColor: colors.errorBorder,
+    color: colors.onErrorContainer,
   },
   alertSuccess: {
-    backgroundColor: colors.mintBg,
-    borderColor: colors.mintBorder,
-    color: colors.mint,
+    backgroundColor: colors.secondaryBg,
+    borderColor: colors.secondaryBorder,
+    color: colors.secondary,
   },
   submit: {
     marginTop: 4,
-    marginBottom: 10,
   },
-  link: {
-    paddingVertical: 10,
+  footer: {
+    flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    borderTopWidth: 1,
+    borderTopColor: colors.outlineVariant,
+    paddingTop: 14,
   },
-  linkText: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: colors.arctic,
+  footerLabel: {
+    fontSize: 12,
+    color: colors.onSurfaceVariant,
+  },
+  footerLink: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: colors.primary,
   },
 });

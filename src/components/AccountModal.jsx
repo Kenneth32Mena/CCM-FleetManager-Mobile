@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { supabase } from '../lib/supabase';
-import { colors } from '../theme';
+import { colors, monoFont, radii } from '../theme';
 import AppModal from './Modal';
 import Field from './Field';
 import Button from './Button';
@@ -46,11 +46,11 @@ export default function AccountModal({ user, role = 'Administrador', onClose }) 
       <View style={styles.info}>
         <View style={styles.infoRow}>
           <Text style={styles.infoLabel}>Usuario</Text>
-          <Text style={styles.infoValue} numberOfLines={1}>{user?.email}</Text>
+          <Text style={styles.infoValueMono} numberOfLines={1}>{user?.email}</Text>
         </View>
         <View style={[styles.infoRow, styles.infoRowLast]}>
           <Text style={styles.infoLabel}>Rol</Text>
-          <Text style={styles.infoValue}>{role}</Text>
+          <Text style={styles.infoRole}>{role}</Text>
         </View>
       </View>
 
@@ -59,6 +59,7 @@ export default function AccountModal({ user, role = 'Administrador', onClose }) 
         label="Nueva contraseña"
         value={password}
         onChangeText={setPassword}
+        placeholder="Mínimo 6 caracteres"
         secureTextEntry
         required
       />
@@ -66,12 +67,13 @@ export default function AccountModal({ user, role = 'Administrador', onClose }) 
         label="Confirmar contraseña"
         value={confirm}
         onChangeText={setConfirm}
+        placeholder="Repite la contraseña"
         secureTextEntry
         required
       />
 
-      {error && <Text style={[styles.alert, styles.alertError]}>{error}</Text>}
-      {message && <Text style={[styles.alert, styles.alertSuccess]}>{message}</Text>}
+      {error !== '' && <Text style={[styles.alert, styles.alertError]}>{error}</Text>}
+      {message !== '' && <Text style={[styles.alert, styles.alertSuccess]}>{message}</Text>}
 
       <View style={styles.actions}>
         <Button variant="secondary" onPress={onClose} style={styles.actionButton}>Cerrar</Button>
@@ -92,6 +94,11 @@ export default function AccountModal({ user, role = 'Administrador', onClose }) 
 const styles = StyleSheet.create({
   info: {
     marginBottom: 20,
+    borderRadius: radii.md,
+    borderWidth: 1,
+    borderColor: colors.outlineVariant,
+    backgroundColor: colors.surfaceLow,
+    paddingHorizontal: 14,
   },
   infoRow: {
     flexDirection: 'row',
@@ -99,53 +106,59 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: 12,
     borderBottomWidth: 1,
-    borderBottomColor: colors.borderDivider,
+    borderBottomColor: colors.outlineVariant,
     paddingVertical: 12,
   },
   infoRowLast: {
     borderBottomWidth: 0,
   },
   infoLabel: {
-    fontSize: 14,
-    color: colors.muted,
+    fontSize: 13,
+    color: colors.onSurfaceVariant,
   },
-  infoValue: {
+  infoValueMono: {
     flexShrink: 1,
-    fontSize: 15,
-    fontWeight: '700',
-    color: colors.frost,
+    fontFamily: monoFont,
+    fontSize: 12,
+    fontWeight: '500',
+    color: colors.onSurface,
     textAlign: 'right',
+  },
+  infoRole: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: colors.secondary,
   },
   sectionEyebrow: {
     fontSize: 12,
-    fontWeight: '800',
-    letterSpacing: 1.4,
+    fontWeight: '600',
+    letterSpacing: 0.6,
     textTransform: 'uppercase',
-    color: colors.arctic,
-    marginBottom: 14,
+    color: colors.primary,
+    marginBottom: 12,
   },
   alert: {
-    borderRadius: 12,
+    borderRadius: radii.sm,
     borderWidth: 1,
     padding: 12,
-    fontSize: 14,
-    fontWeight: '700',
+    fontSize: 13,
+    fontWeight: '600',
     marginBottom: 12,
   },
   alertError: {
-    backgroundColor: colors.dangerBgStrong,
-    borderColor: colors.dangerBorderStrong,
-    color: colors.dangerMint,
+    backgroundColor: colors.errorContainer,
+    borderColor: colors.errorBorder,
+    color: colors.onErrorContainer,
   },
   alertSuccess: {
-    backgroundColor: colors.mintBg,
-    borderColor: colors.mintBorder,
-    color: colors.mint,
+    backgroundColor: colors.secondaryBg,
+    borderColor: colors.secondaryBorder,
+    color: colors.secondary,
   },
   actions: {
     flexDirection: 'row',
     justifyContent: 'flex-end',
-    gap: 12,
+    gap: 10,
     marginTop: 8,
   },
   actionButton: {

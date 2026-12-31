@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { FlatList, Modal, Pressable, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import { colors } from '../theme';
+import { colors, radii } from '../theme';
 
 export default function Select({ label, value, onChange, options = [], placeholder = 'Seleccionar', style }) {
   const [open, setOpen] = useState(false);
@@ -27,7 +27,7 @@ export default function Select({ label, value, onChange, options = [], placehold
             <Text style={styles.panelTitle} numberOfLines={1}>{label || placeholder}</Text>
             <FlatList
               data={[{ value: '', label: placeholder }, ...options]}
-              keyExtractor={(item) => String(item.value)}
+              keyExtractor={(item, idx) => `${String(item.value)}-${idx}`}
               style={styles.list}
               renderItem={({ item }) => {
                 const active = String(item.value) === String(value);
@@ -56,18 +56,20 @@ const styles = StyleSheet.create({
     width: '100%',
   },
   label: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: colors.label,
-    marginBottom: 7,
+    fontSize: 12,
+    fontWeight: '600',
+    lineHeight: 16,
+    letterSpacing: 0.2,
+    color: colors.onSurface,
+    marginBottom: 6,
   },
   trigger: {
-    borderRadius: 11,
+    borderRadius: radii.sm,
     borderWidth: 1,
-    borderColor: colors.borderField,
-    backgroundColor: colors.abyss,
-    paddingHorizontal: 13,
-    paddingVertical: 13,
+    borderColor: colors.outlineVariant,
+    backgroundColor: colors.surfaceLowest,
+    paddingHorizontal: 12,
+    paddingVertical: 12,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
@@ -75,61 +77,64 @@ const styles = StyleSheet.create({
   },
   value: {
     flex: 1,
-    fontSize: 15,
-    color: colors.frost,
+    fontSize: 14,
+    lineHeight: 20,
+    color: colors.onSurface,
   },
   placeholder: {
-    color: colors.muted,
+    color: colors.outline,
   },
   chevron: {
     marginLeft: 10,
     fontSize: 12,
-    color: colors.muted,
+    color: colors.onSurfaceVariant,
   },
   backdrop: {
     flex: 1,
     backgroundColor: colors.backdrop,
-    padding: 20,
+    padding: 16,
     alignItems: 'center',
     justifyContent: 'center',
   },
   panel: {
     width: '100%',
     maxWidth: 380,
-    borderRadius: 18,
+    borderRadius: radii.md,
     borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.card,
+    borderColor: colors.outlineVariant,
+    backgroundColor: colors.surfaceContainer,
     padding: 16,
   },
   panelTitle: {
     fontSize: 12,
-    fontWeight: '800',
-    letterSpacing: 1.4,
+    fontWeight: '600',
+    lineHeight: 14,
+    letterSpacing: 0.6,
     textTransform: 'uppercase',
-    color: colors.arctic,
+    color: colors.primary,
     marginBottom: 12,
   },
   list: {
     maxHeight: 360,
   },
   option: {
-    borderRadius: 10,
+    borderRadius: radii.sm,
     paddingHorizontal: 14,
-    paddingVertical: 13,
+    paddingVertical: 12,
     marginBottom: 4,
+    borderWidth: 1,
+    borderColor: 'transparent',
   },
   optionActive: {
-    backgroundColor: colors.arcticTint,
-    borderWidth: 1,
-    borderColor: colors.arcticHoverStrong,
+    backgroundColor: colors.surfaceHigh,
+    borderColor: colors.primary,
   },
   optionText: {
-    fontSize: 15,
-    color: colors.steel,
+    fontSize: 14,
+    color: colors.onSurfaceVariant,
   },
   optionTextActive: {
-    color: colors.arctic,
-    fontWeight: '800',
+    color: colors.primary,
+    fontWeight: '600',
   },
 });

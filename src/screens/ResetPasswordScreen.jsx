@@ -1,13 +1,14 @@
 import React, { useState } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { supabase } from '../lib/supabase';
-import { colors, typography } from '../theme';
+import { colors, radii, typography } from '../theme';
 import Button from '../components/Button';
 import Field from '../components/Field';
 
 export default function ResetPasswordScreen({ onDone, onCancel }) {
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -44,23 +45,51 @@ export default function ResetPasswordScreen({ onDone, onCancel }) {
       <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
           <View style={styles.card}>
-            <Text style={typography.eyebrow}>CCM FleetManager</Text>
-            <Text style={typography.h1}>Restablecer contraseña</Text>
-            <Text style={typography.muted}>Ingresa tu nueva contraseña para recuperar el acceso.</Text>
+            <View style={styles.headingBlock}>
+              <Text style={typography.eyebrow}>CCM FleetManager</Text>
+              <Text style={typography.headlineLg}>Restablecer contraseña</Text>
+              <Text style={styles.subtitle}>Ingresa tu nueva contraseña para recuperar el acceso.</Text>
+            </View>
 
             {error !== '' && <Text style={[styles.alert, styles.alertError]}>{error}</Text>}
             {message !== '' && <Text style={[styles.alert, styles.alertSuccess]}>{message}</Text>}
 
-            <Field label="Nueva contraseña" value={password} onChangeText={setPassword} secureTextEntry required />
-            <Field label="Confirmar contraseña" value={confirm} onChangeText={setConfirm} secureTextEntry required />
+            <View>
+              <Field
+                label="Nueva contraseña"
+                value={password}
+                onChangeText={setPassword}
+                placeholder="Mínimo 6 caracteres"
+                secureTextEntry={!showPassword}
+                rightElement={(
+                  <TouchableOpacity
+                    style={styles.toggleBtn}
+                    onPress={() => setShowPassword((current) => !current)}
+                  >
+                    <Text style={styles.toggleBtnText}>{showPassword ? 'Ocultar' : 'Ver'}</Text>
+                  </TouchableOpacity>
+                )}
+                required
+              />
+              <Field
+                label="Confirmar contraseña"
+                value={confirm}
+                onChangeText={setConfirm}
+                placeholder="Repite tu contraseña"
+                secureTextEntry={!showPassword}
+                required
+              />
 
-            <Button variant="primary" onPress={submit} loading={submitting} style={styles.submit}>
-              Guardar contraseña
-            </Button>
+              <Button variant="primary" onPress={submit} loading={submitting} fullWidth style={styles.submit}>
+                Guardar contraseña
+              </Button>
+            </View>
 
-            <TouchableOpacity style={styles.link} onPress={onCancel}>
-              <Text style={styles.linkText}>Cancelar</Text>
-            </TouchableOpacity>
+            <View style={styles.footer}>
+              <TouchableOpacity onPress={onCancel}>
+                <Text style={styles.footerLink}>Cancelar</Text>
+              </TouchableOpacity>
+            </View>
           </View>
         </ScrollView>
       </KeyboardAvoidingView>
@@ -71,7 +100,7 @@ export default function ResetPasswordScreen({ onDone, onCancel }) {
 const styles = StyleSheet.create({
   screen: {
     flex: 1,
-    backgroundColor: colors.ink,
+    backgroundColor: colors.background,
   },
   flex: {
     flex: 1,
@@ -79,46 +108,65 @@ const styles = StyleSheet.create({
   scroll: {
     flexGrow: 1,
     justifyContent: 'center',
-    padding: 20,
+    padding: 16,
   },
   card: {
     width: '100%',
     maxWidth: 420,
     alignSelf: 'center',
-    borderRadius: 24,
+    borderRadius: radii.lg,
     borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.authCardBg,
-    padding: 26,
+    borderColor: colors.outlineVariant,
+    backgroundColor: colors.surfaceContainer,
+    padding: 20,
+    gap: 20,
+  },
+  headingBlock: {
+    gap: 4,
+  },
+  subtitle: {
+    fontSize: 14,
+    lineHeight: 20,
+    color: colors.onSurfaceVariant,
+  },
+  toggleBtn: {
+    paddingHorizontal: 8,
+    paddingVertical: 6,
+  },
+  toggleBtnText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: colors.primary,
   },
   alert: {
-    borderRadius: 12,
+    borderRadius: radii.sm,
     borderWidth: 1,
     padding: 12,
-    fontSize: 14,
-    marginBottom: 12,
+    fontSize: 13,
+    fontWeight: '600',
   },
   alertError: {
-    backgroundColor: colors.dangerBgStrong,
-    borderColor: colors.dangerBorderStrong,
-    color: colors.dangerMint,
+    backgroundColor: colors.errorContainer,
+    borderColor: colors.errorBorder,
+    color: colors.onErrorContainer,
   },
   alertSuccess: {
-    backgroundColor: colors.mintBg,
-    borderColor: colors.mintBorder,
-    color: colors.mint,
+    backgroundColor: colors.secondaryBg,
+    borderColor: colors.secondaryBorder,
+    color: colors.secondary,
   },
   submit: {
     marginTop: 4,
-    marginBottom: 10,
   },
-  link: {
-    paddingVertical: 10,
+  footer: {
     alignItems: 'center',
+    borderTopWidth: 1,
+    borderTopColor: colors.outlineVariant,
+    paddingTop: 14,
   },
-  linkText: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: colors.arctic,
+  footerLink: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: colors.primary,
   },
 });

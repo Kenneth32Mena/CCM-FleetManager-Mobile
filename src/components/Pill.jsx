@@ -1,40 +1,90 @@
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { colors } from '../theme';
+import { colors, radii } from '../theme';
 
-export default function Pill({ active = true, children, style }) {
+export default function Pill({ active = true, variant, children, style }) {
+  const resolved = variant || (active ? 'active' : 'inactive');
+  const showDot = resolved === 'active' || resolved === 'warning';
+
   return (
-    <View style={[styles.pill, active ? styles.active : styles.inactive, style]}>
-      <Text style={[styles.text, active ? styles.activeText : styles.inactiveText]}>{children}</Text>
+    <View
+      style={[
+        styles.pill,
+        resolved === 'active' && styles.active,
+        resolved === 'warning' && styles.warning,
+        resolved === 'inactive' && styles.inactive,
+        style,
+      ]}
+    >
+      {showDot && (
+        <View
+          style={[
+            styles.dot,
+            resolved === 'active' ? styles.dotActive : styles.dotWarning,
+          ]}
+        />
+      )}
+      <Text
+        style={[
+          styles.text,
+          resolved === 'active' && styles.activeText,
+          resolved === 'warning' && styles.warningText,
+          resolved === 'inactive' && styles.inactiveText,
+        ]}
+      >
+        {children}
+      </Text>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   pill: {
-    borderRadius: 999,
-    paddingHorizontal: 11,
-    paddingVertical: 7,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    borderRadius: radii.full,
+    paddingHorizontal: 9,
+    paddingVertical: 4,
     alignSelf: 'flex-start',
+  },
+  dot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+  },
+  dotActive: {
+    backgroundColor: colors.secondary,
+  },
+  dotWarning: {
+    backgroundColor: colors.tertiary,
   },
   active: {
     borderWidth: 1,
-    borderColor: colors.mintBorder,
-    backgroundColor: colors.mintBg,
+    borderColor: colors.secondaryBorder,
+    backgroundColor: colors.secondaryBg,
+  },
+  warning: {
+    borderWidth: 1,
+    borderColor: colors.tertiaryBorder,
+    backgroundColor: colors.tertiaryBg,
   },
   inactive: {
-    borderWidth: 1,
-    borderColor: colors.dangerBorderStrong,
-    backgroundColor: colors.dangerBg,
+    backgroundColor: colors.errorContainer,
   },
   text: {
-    fontSize: 13,
-    fontWeight: '800',
+    fontSize: 12,
+    lineHeight: 14,
+    fontWeight: '600',
+    letterSpacing: 0.3,
   },
   activeText: {
-    color: colors.mint,
+    color: colors.secondary,
+  },
+  warningText: {
+    color: colors.tertiary,
   },
   inactiveText: {
-    color: colors.inactiveText,
+    color: colors.onErrorContainer,
   },
 });

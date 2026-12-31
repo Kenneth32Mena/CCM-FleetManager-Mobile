@@ -1,16 +1,23 @@
 import React from 'react';
-import { StyleSheet, Text, TouchableOpacity, ActivityIndicator, View } from 'react-native';
-import { colors, shadowPrimary } from '../theme';
+import { ActivityIndicator, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { colors, radii } from '../theme';
 
 export default function Button({
   children,
   variant = 'primary',
+  size = 'md',
   onPress,
   disabled = false,
   loading = false,
   style,
   fullWidth = false,
 }) {
+  const spinnerColor = variant === 'primary'
+    ? colors.onPrimary
+    : variant === 'danger'
+      ? colors.onErrorContainer
+      : colors.onSurface;
+
   return (
     <TouchableOpacity
       activeOpacity={0.85}
@@ -18,16 +25,22 @@ export default function Button({
       disabled={disabled || loading}
       style={[
         styles.base,
+        size === 'sm' ? styles.sm : styles.md,
         styles[variant],
-        variant === 'primary' && shadowPrimary(),
         fullWidth && styles.fullWidth,
         (disabled || loading) && styles.disabled,
         style,
       ]}
     >
       <View style={styles.content}>
-        {loading && <ActivityIndicator size="small" color={variant === 'primary' ? colors.onArctic : colors.steel} style={styles.spinner} />}
-        <Text style={[styles.text, styles[`${variant}Text`]]}>
+        {loading && <ActivityIndicator size="small" color={spinnerColor} style={styles.spinner} />}
+        <Text
+          style={[
+            styles.text,
+            size === 'sm' ? styles.textSm : styles.textMd,
+            styles[`${variant}Text`],
+          ]}
+        >
           {loading ? 'Procesando...' : children}
         </Text>
       </View>
@@ -37,11 +50,17 @@ export default function Button({
 
 const styles = StyleSheet.create({
   base: {
-    borderRadius: 13,
-    paddingHorizontal: 18,
-    paddingVertical: 13,
+    borderRadius: radii.sm,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  md: {
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+  },
+  sm: {
+    paddingHorizontal: 12,
+    paddingVertical: 8,
   },
   content: {
     flexDirection: 'row',
@@ -52,33 +71,46 @@ const styles = StyleSheet.create({
     marginRight: 8,
   },
   text: {
-    fontSize: 15,
-    fontWeight: '800',
+    fontWeight: '600',
     textAlign: 'center',
   },
+  textMd: {
+    fontSize: 14,
+    lineHeight: 20,
+    letterSpacing: 0.1,
+  },
+  textSm: {
+    fontSize: 12,
+    lineHeight: 16,
+    letterSpacing: 0.2,
+  },
   primary: {
-    backgroundColor: colors.arctic,
+    backgroundColor: colors.primary,
   },
   primaryText: {
-    color: colors.onArctic,
+    color: colors.onPrimary,
   },
   secondary: {
-    backgroundColor: colors.elevated,
+    backgroundColor: colors.surfaceHigh,
+    borderWidth: 1,
+    borderColor: colors.outlineVariant,
   },
   secondaryText: {
-    color: colors.steel,
+    color: colors.onSurface,
   },
   danger: {
-    backgroundColor: colors.dangerDeep,
+    backgroundColor: colors.errorContainer,
+    borderWidth: 1,
+    borderColor: colors.errorBorder,
   },
   dangerText: {
-    color: colors.dangerSoft,
+    color: colors.onErrorContainer,
   },
   ghost: {
     backgroundColor: 'transparent',
   },
   ghostText: {
-    color: colors.arctic,
+    color: colors.primary,
   },
   fullWidth: {
     width: '100%',

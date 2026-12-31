@@ -41,8 +41,8 @@ export default function App() {
   if (authLoading) {
     return (
       <View style={styles.loading}>
-        <StatusBar barStyle="light-content" backgroundColor={colors.ink} />
-        <ActivityIndicator size="large" color={colors.arctic} />
+        <StatusBar barStyle="light-content" backgroundColor={colors.background} />
+        <ActivityIndicator size="large" color={colors.primary} />
         <Text style={styles.loadingText}>Verificando sesión...</Text>
       </View>
     );
@@ -51,7 +51,7 @@ export default function App() {
   if (recovery) {
     return (
       <>
-        <StatusBar barStyle="light-content" backgroundColor={colors.ink} />
+        <StatusBar barStyle="light-content" backgroundColor={colors.background} />
         <ResetPasswordScreen
           onDone={() => setRecovery(false)}
           onCancel={() => {
@@ -66,7 +66,7 @@ export default function App() {
   if (!user) {
     return (
       <>
-        <StatusBar barStyle="light-content" backgroundColor={colors.ink} />
+        <StatusBar barStyle="light-content" backgroundColor={colors.background} />
         <AuthScreen
           onAuthenticated={setUser}
           notice={sessionNotice}
@@ -78,7 +78,7 @@ export default function App() {
 
   return (
     <>
-      <StatusBar barStyle="light-content" backgroundColor={colors.ink} />
+      <StatusBar barStyle="light-content" backgroundColor={colors.background} />
       <HomeScreen user={user} onSignOut={() => supabase.auth.signOut()} />
     </>
   );

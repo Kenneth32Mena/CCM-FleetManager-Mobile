@@ -1,21 +1,34 @@
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
-import { colors } from '../theme';
+import { colors, radii } from '../theme';
 
-export default function Card({ children, style, compact = false }) {
-  return <View style={[styles.card, compact && styles.compact, style]}>{children}</View>;
+export default function Card({ children, style, compact = false, low = false }) {
+  return (
+    <View
+      style={[
+        styles.card,
+        low && styles.low,
+        compact && styles.compact,
+        style,
+      ]}
+    >
+      {children}
+    </View>
+  );
 }
 
 const styles = StyleSheet.create({
   card: {
-    borderRadius: 24,
+    borderRadius: radii.md,
     borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.cardBg,
-    padding: 24,
+    borderColor: colors.outlineVariant,
+    backgroundColor: colors.surfaceContainer,
+    padding: 16,
+  },
+  low: {
+    backgroundColor: colors.surfaceLow,
   },
   compact: {
-    borderRadius: 18,
-    padding: 16,
+    padding: 12,
   },
 });
